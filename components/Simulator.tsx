@@ -4,7 +4,7 @@ import { SimulationMetrics } from '../types';
 import { ProfitChart } from './ProfitChart';
 import { ResultsCard } from './ResultsCard';
 import { generatePDF } from '../utils/pdfGenerator';
-import { Calculator, DollarSign, Wallet, Users, TrendingUp, Info, Pause, Rocket, Settings, Gauge, CheckCircle2, Lock, ArrowUpCircle, FileDown } from 'lucide-react';
+import { Calculator, DollarSign, Wallet, Users, TrendingUp, Pause, Rocket, Settings, Gauge, CheckCircle2, Lock, FileDown } from 'lucide-react';
 
 export const Simulator: React.FC = () => {
   const [units, setUnits] = useState<number>(10);
@@ -14,14 +14,13 @@ export const Simulator: React.FC = () => {
   
   // Animation state
   const [isAnimating, setIsAnimating] = useState(false);
-  const [isPausedForTier, setIsPausedForTier] = useState(false); // New state for the 7s pause
+  const [isPausedForTier, setIsPausedForTier] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [animationSpeed, setAnimationSpeed] = useState<'slow' | 'normal' | 'fast'>('normal');
   const animationIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const pauseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastPausedAtRef = useRef<number>(0); // Prevent double pausing at the same number
+  const lastPausedAtRef = useRef<number>(0);
 
-  // Slower speeds as requested
   const speeds = {
     slow: 300,
     normal: 150,
@@ -37,20 +36,16 @@ export const Simulator: React.FC = () => {
     }
   }, [units, isAnimating, isPausedForTier]);
 
-  // Handle Animation Loop
   useEffect(() => {
-    // Clear existing interval
     if (animationIntervalRef.current) {
         clearInterval(animationIntervalRef.current);
         animationIntervalRef.current = null;
     }
 
-    // Don't start interval if we are manually paused or in the 7s tier pause
     if (!isAnimating || isPausedForTier) return;
 
     animationIntervalRef.current = setInterval(() => {
       setUnits(prev => {
-        // Stop condition
         if (prev >= 200) {
           setIsAnimating(false);
           return 200;
@@ -58,8 +53,6 @@ export const Simulator: React.FC = () => {
 
         const nextVal = prev + 1;
 
-        // Check for Tier Pauses (30 and 50)
-        // We pause exactly ON the number to show the result
         if ((nextVal === PRICING.TIER_1.LIMIT || nextVal === PRICING.TIER_2.LIMIT) && lastPausedAtRef.current !== nextVal) {
             handleTierPause(nextVal);
             return nextVal; 
@@ -78,7 +71,6 @@ export const Simulator: React.FC = () => {
       setIsPausedForTier(true);
       lastPausedAtRef.current = tierUnit;
       
-      // Wait 7 seconds then resume
       if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
       pauseTimeoutRef.current = setTimeout(() => {
           setIsPausedForTier(false);
@@ -87,15 +79,13 @@ export const Simulator: React.FC = () => {
 
   const toggleAnimation = () => {
     if (isAnimating || isPausedForTier) {
-        // Manual stop
         setIsAnimating(false);
         setIsPausedForTier(false);
         if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
     } else {
-        // Start logic
         if (units >= 190) {
             setUnits(1);
-            lastPausedAtRef.current = 0; // Reset pause memory
+            lastPausedAtRef.current = 0;
         }
         setIsAnimating(true);
     }
@@ -147,22 +137,23 @@ export const Simulator: React.FC = () => {
   };
 
   return (
-    <section id="simulator" className="py-24 bg-slate-50 relative overflow-hidden">
+    <section id="simulator" className="py-16 md:py-24 bg-slate-50 relative overflow-hidden">
        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none"></div>
 
       <div className="container mx-auto px-4 md:px-6 relative z-10">
-        <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-6 tracking-tight">Simulador de Ganancias</h2>
-          <p className="text-xl text-slate-600 max-w-2xl mx-auto font-light leading-relaxed">
-            Descubre el potencial de tu negocio. Ajusta el número de unidades para ver cómo tu rentabilidad aumenta drásticamente al escalar tu flota.
+        <div className="text-center mb-10 md:mb-16">
+          <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-4 md:mb-6 tracking-tight">Simulador de Ganancias</h2>
+          <p className="text-lg md:text-xl text-slate-600 max-w-2xl mx-auto font-light leading-relaxed">
+            Ajusta el número de unidades para ver cómo tu rentabilidad aumenta drásticamente.
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-12 gap-8 items-start">
+        {/* Layout: Mobile Flex Column (Control -> Chart -> Stats), Desktop Grid (Control | Results) */}
+        <div className="flex flex-col lg:grid lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           
-          {/* Controls Section */}
-          <div className="lg:col-span-4 space-y-6 sticky top-24 z-20">
-            <div className={`bg-white p-8 rounded-3xl shadow-xl border overflow-hidden relative group transition-all duration-300 ${isAnimating || isPausedForTier ? 'shadow-blue-500/20 border-blue-400 ring-2 ring-blue-400/20' : 'shadow-slate-200/50 border-slate-100 hover:shadow-2xl hover:shadow-slate-200/60'}`}>
+          {/* Controls Section (Order 1 on Mobile) */}
+          <div className="w-full lg:col-span-4 space-y-4 md:space-y-6 relative lg:sticky lg:top-24 z-20 order-1">
+            <div className={`bg-white p-6 md:p-8 rounded-3xl shadow-xl border overflow-hidden relative group transition-all duration-300 ${isAnimating || isPausedForTier ? 'shadow-blue-500/20 border-blue-400 ring-2 ring-blue-400/20' : 'shadow-slate-200/50 border-slate-100 hover:shadow-2xl hover:shadow-slate-200/60'}`}>
               <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-blue-500 to-emerald-500"></div>
               
               {/* Header Settings */}
@@ -174,7 +165,7 @@ export const Simulator: React.FC = () => {
                 <button 
                     onClick={() => setShowSettings(!showSettings)}
                     className={`p-1.5 rounded-full transition-colors ${showSettings ? 'bg-slate-100 text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
-                    title="Configuración de simulación"
+                    title="Configuración"
                 >
                     <Settings size={16} />
                 </button>
@@ -184,7 +175,7 @@ export const Simulator: React.FC = () => {
               {showSettings && (
                   <div className="mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200 animate-in slide-in-from-top-2">
                     <h5 className="text-xs font-bold text-slate-700 mb-3 flex items-center gap-2">
-                        <Gauge size={12} /> Velocidad de Animación
+                        <Gauge size={12} /> Velocidad
                     </h5>
                     <div className="grid grid-cols-3 gap-2">
                         {(['slow', 'normal', 'fast'] as const).map((s) => (
@@ -205,7 +196,7 @@ export const Simulator: React.FC = () => {
               )}
               
               {/* Input Display */}
-              <div className="flex items-center gap-2 mb-8 relative border-b border-slate-100 pb-2">
+              <div className="flex items-center justify-center lg:justify-start gap-2 mb-6 md:mb-8 relative border-b border-slate-100 pb-2">
                 <span className="text-3xl text-slate-300 font-light select-none">#</span>
                 <input
                   type="number"
@@ -214,7 +205,7 @@ export const Simulator: React.FC = () => {
                   value={inputValue}
                   onChange={handleInputChange}
                   onBlur={handleBlur}
-                  className="w-full text-5xl font-bold text-slate-900 focus:outline-none bg-transparent placeholder:text-slate-200 transition-colors"
+                  className="w-full lg:w-auto text-6xl md:text-5xl font-bold text-slate-900 focus:outline-none bg-transparent placeholder:text-slate-200 transition-colors text-center lg:text-left"
                   placeholder="0"
                 />
               </div>
@@ -227,7 +218,7 @@ export const Simulator: React.FC = () => {
                   max="200" 
                   value={units > 200 ? 200 : units} 
                   onChange={handleSliderChange}
-                  className="w-full h-3 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all range-slider"
+                  className="w-full h-4 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all range-slider touch-none"
                 />
                 <div className="flex justify-between text-xs text-slate-400 mt-3 font-medium px-1">
                     <span>1</span>
@@ -239,7 +230,7 @@ export const Simulator: React.FC = () => {
               {/* Main Action Button */}
               <button 
                 onClick={toggleAnimation}
-                className={`w-full py-4 rounded-xl flex items-center justify-center gap-2 font-bold transition-all transform active:scale-95 ${
+                className={`w-full py-4 rounded-xl flex items-center justify-center gap-2 font-bold transition-all transform active:scale-95 text-sm md:text-base ${
                     isAnimating || isPausedForTier
                     ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200' 
                     : 'bg-slate-900 text-white hover:bg-slate-800 shadow-lg shadow-slate-900/20'
@@ -259,7 +250,6 @@ export const Simulator: React.FC = () => {
               {/* Dynamic Feedback Area */}
               <div className="mt-6 pt-6 border-t border-slate-100 min-h-[140px]">
                 {isPausedForTier ? (
-                   // Tier Success State
                    <div className="bg-emerald-50 rounded-2xl p-5 border border-emerald-200 animate-in zoom-in duration-300 shadow-sm">
                       <div className="flex items-start gap-3">
                         <div className="p-2 bg-emerald-100 rounded-full text-emerald-600 shrink-0">
@@ -270,7 +260,7 @@ export const Simulator: React.FC = () => {
                                 {units === 30 ? '¡Nivel Intermedio!' : '¡Nivel Avanzado!'}
                             </h4>
                             <p className="text-emerald-700 text-sm leading-relaxed mb-2">
-                                Has superado las {units} unidades. Tu costo baja a <strong>${metrics.satechRentPerUnit}</strong> y tu utilidad explota.
+                                Has superado las {units} unidades. Tu costo baja a <strong>${metrics.satechRentPerUnit}</strong>.
                             </p>
                             <div className="text-xs font-semibold text-emerald-600/70 uppercase tracking-wide flex items-center gap-1">
                                 Continuando en 7s...
@@ -279,7 +269,6 @@ export const Simulator: React.FC = () => {
                       </div>
                    </div>
                 ) : nextTier ? (
-                    // Progression State
                     <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
                         <div className="flex justify-between items-center mb-3">
                             <span className="text-xs font-bold text-slate-500 uppercase flex items-center gap-1">
@@ -298,7 +287,6 @@ export const Simulator: React.FC = () => {
                         </p>
                     </div>
                 ) : (
-                    // Max Level State
                     <div className="bg-emerald-50 rounded-2xl p-4 border border-emerald-100 animate-in fade-in zoom-in duration-500">
                         <div className="flex items-center gap-3">
                             <div className="p-2 bg-emerald-100 rounded-full text-emerald-600">
@@ -314,7 +302,7 @@ export const Simulator: React.FC = () => {
               </div>
             </div>
 
-            {/* Static Info Box */}
+            {/* Static Info Box - Hidden on Mobile to save space */}
             <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200/60 hidden lg:block">
                 <h4 className="font-bold text-slate-900 mb-6 flex items-center gap-2">
                     <span className="w-1 h-6 bg-blue-500 rounded-full"></span>
@@ -325,32 +313,37 @@ export const Simulator: React.FC = () => {
                         <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">1</span>
                         <p className="text-sm text-slate-600 leading-relaxed">
                             <strong className="text-slate-900 block mb-1">Inversión Smart</strong>
-                            Hardware GPS de última generación a precio de distribuidor (${PRICING.GPS_SALE_PRICE.toLocaleString()} c/u).
+                            Hardware GPS a precio distribuidor (${PRICING.GPS_SALE_PRICE.toLocaleString()}).
                         </p>
                     </li>
                     <li className="flex gap-4">
                         <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">2</span>
                         <p className="text-sm text-slate-600 leading-relaxed">
                             <strong className="text-slate-900 block mb-1">Renta Mensual</strong>
-                            Cobras ${PRICING.CLIENT_RENTAL_PRICE} a tus clientes. Flujo de caja constante y predecible.
+                            Cobras ${PRICING.CLIENT_RENTAL_PRICE} a tus clientes. Flujo constante.
                         </p>
                     </li>
                     <li className="flex gap-4">
                         <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">3</span>
                         <p className="text-sm text-slate-600 leading-relaxed">
-                            <strong className="text-slate-900 block mb-1">Economía de Escala</strong>
-                            Al superar {PRICING.TIER_1.LIMIT} y {PRICING.TIER_2.LIMIT} unidades, tu costo baja y tu ganancia neta sube automáticamente.
+                            <strong className="text-slate-900 block mb-1">Escala</strong>
+                            Al superar {PRICING.TIER_1.LIMIT} y {PRICING.TIER_2.LIMIT} unidades, tu costo baja.
                         </p>
                     </li>
                 </ul>
             </div>
           </div>
 
-          {/* Results Section */}
-          <div className="lg:col-span-8 space-y-6">
+          {/* Results Section (Order 2 on Mobile) */}
+          <div className="w-full lg:col-span-8 space-y-4 md:space-y-6 flex flex-col order-2">
             
-            {/* KPI Cards */}
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Chart - CRITICAL: Order 1 on Mobile (Immediately below inputs) */}
+            <div className="order-1 lg:order-3">
+                <ProfitChart currentUnits={units} />
+            </div>
+
+            {/* KPI Cards - Order 2 on Mobile */}
+            <div className="order-2 lg:order-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                <ResultsCard 
                  title="Tu Utilidad Mensual" 
                  value={metrics.totalPartnerProfit} 
@@ -375,25 +368,25 @@ export const Simulator: React.FC = () => {
                />
             </div>
 
-            {/* Financial Summary */}
-            <div className={`bg-slate-900 rounded-2xl p-8 text-white shadow-2xl shadow-slate-900/10 flex flex-col items-start gap-6 border border-slate-800 transition-all duration-500 ${isPausedForTier ? 'ring-4 ring-emerald-500/50 scale-[1.02]' : ''}`}>
+            {/* Financial Summary - Order 3 on Mobile */}
+            <div className={`order-3 lg:order-2 bg-slate-900 rounded-2xl p-6 md:p-8 text-white shadow-2xl shadow-slate-900/10 flex flex-col items-start gap-6 border border-slate-800 transition-all duration-500 ${isPausedForTier ? 'ring-4 ring-emerald-500/50 scale-[1.02]' : ''}`}>
                <div className="flex flex-col md:flex-row items-center gap-6 w-full">
                    <div className="p-4 bg-white/10 rounded-full shrink-0">
                        <TrendingUp className="w-8 h-8 text-emerald-400" />
                    </div>
-                   <div className="flex-grow">
-                       <h4 className="text-emerald-400 text-sm font-bold uppercase tracking-wider mb-2">Resumen Financiero</h4>
-                       <p className="text-xl md:text-2xl leading-normal font-light">
+                   <div className="flex-grow text-center md:text-left">
+                       <h4 className="text-emerald-400 text-xs md:text-sm font-bold uppercase tracking-wider mb-2">Resumen Financiero</h4>
+                       <p className="text-lg md:text-2xl leading-normal font-light">
                            Con <strong className="text-white font-bold">{units} unidades</strong>, pagas <span className="text-slate-400">${metrics.totalSatechRent.toLocaleString()}</span> a SATECH y te quedas con <strong className="text-emerald-400 font-bold bg-emerald-400/10 px-2 py-1 rounded border border-emerald-400/20">${metrics.totalPartnerProfit.toLocaleString()}</strong> de utilidad pura mensual.
                        </p>
                    </div>
                </div>
                
                {/* PDF Download Button Area */}
-               <div className="w-full pt-4 border-t border-slate-800 flex justify-end">
+               <div className="w-full pt-4 border-t border-slate-800 flex justify-center md:justify-end">
                   <button 
                     onClick={handleDownloadPDF}
-                    className="group flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-white transition-all bg-white/5 hover:bg-emerald-600/20 px-5 py-2.5 rounded-lg border border-transparent hover:border-emerald-500/30"
+                    className="group flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-white transition-all bg-white/5 hover:bg-emerald-600/20 px-5 py-2.5 rounded-lg border border-transparent hover:border-emerald-500/30 w-full md:w-auto justify-center"
                   >
                     <FileDown size={18} className="group-hover:text-emerald-400 transition-colors" />
                     Descargar Reporte PDF
@@ -401,13 +394,8 @@ export const Simulator: React.FC = () => {
                </div>
             </div>
 
-            {/* Chart */}
-            <div className="pt-2">
-                <ProfitChart currentUnits={units} />
-            </div>
-
-             {/* Mobile Table Fallback */}
-             <div className="lg:hidden bg-white p-6 rounded-2xl border border-slate-200 mt-8">
+             {/* Mobile Table Fallback - Order 4 on Mobile */}
+             <div className="order-4 lg:hidden bg-white p-6 rounded-2xl border border-slate-200 mt-4">
                 <h4 className="font-bold text-slate-900 mb-4">Tabulador de Ganancias</h4>
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                     <div className="bg-slate-50 p-2 rounded border border-slate-100">
