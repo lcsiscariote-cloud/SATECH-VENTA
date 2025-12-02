@@ -1,21 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { calculateMetrics, getNextTierInfo, PRICING } from '../constants';
+import { calculateMetrics, getNextTierInfo } from '../utils/calculations';
 import { SimulationMetrics } from '../types';
+import { usePricing } from '../context/PricingContext';
 import { ProfitChart } from './ProfitChart';
 import { ResultsCard } from './ResultsCard';
+import { SettingsModal } from './SettingsModal';
 import { generatePDF } from '../utils/pdfGenerator';
-import { Calculator, DollarSign, Wallet, Users, TrendingUp, Pause, Rocket, Settings, Gauge, CheckCircle2, Lock, FileDown } from 'lucide-react';
+import { Calculator, DollarSign, Wallet, Users, TrendingUp, Pause, Rocket, Gauge, CheckCircle2, Lock, FileDown, Sliders } from 'lucide-react';
 
 export const Simulator: React.FC = () => {
+  const { pricing } = usePricing();
   const [units, setUnits] = useState<number>(10);
   const [inputValue, setInputValue] = useState<string>("10");
-  const [metrics, setMetrics] = useState<SimulationMetrics>(calculateMetrics(10));
+  const [metrics, setMetrics] = useState<SimulationMetrics>(calculateMetrics(10, pricing));
   const [nextTier, setNextTier] = useState<any>(null);
   
   // Animation state
   const [isAnimating, setIsAnimating] = useState(false);
   const [isPausedForTier, setIsPausedForTier] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSpeedSettings, setShowSpeedSettings] = useState(false);
+  const [showConfigModal, setShowConfigModal] = useState(false);
   const [animationSpeed, setAnimationSpeed] = useState<'slow' | 'normal' | 'fast'>('normal');
   const animationIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const pauseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -28,13 +32,13 @@ export const Simulator: React.FC = () => {
   };
 
   useEffect(() => {
-    setMetrics(calculateMetrics(units));
-    setNextTier(getNextTierInfo(units));
+    setMetrics(calculateMetrics(units, pricing));
+    setNextTier(getNextTierInfo(units, pricing));
     
     if (isAnimating || isPausedForTier) {
         setInputValue(units.toString());
     }
-  }, [units, isAnimating, isPausedForTier]);
+  }, [units, isAnimating, isPausedForTier, pricing]);
 
   useEffect(() => {
     if (animationIntervalRef.current) {
@@ -53,7 +57,7 @@ export const Simulator: React.FC = () => {
 
         const nextVal = prev + 1;
 
-        if ((nextVal === PRICING.TIER_1.LIMIT || nextVal === PRICING.TIER_2.LIMIT) && lastPausedAtRef.current !== nextVal) {
+        if ((nextVal === pricing.TIER_1.LIMIT || nextVal === pricing.TIER_2.LIMIT) && lastPausedAtRef.current !== nextVal) {
             handleTierPause(nextVal);
             return nextVal; 
         }
@@ -65,7 +69,7 @@ export const Simulator: React.FC = () => {
     return () => {
       if (animationIntervalRef.current) clearInterval(animationIntervalRef.current);
     };
-  }, [isAnimating, isPausedForTier, animationSpeed]);
+  }, [isAnimating, isPausedForTier, animationSpeed, pricing]);
 
   const handleTierPause = (tierUnit: number) => {
       setIsPausedForTier(true);
@@ -125,12 +129,12 @@ export const Simulator: React.FC = () => {
   }
 
   const handleDownloadPDF = () => {
-      generatePDF(units);
+      generatePDF(units, pricing);
   };
 
   const calculateProgress = () => {
     if (!nextTier) return 100;
-    const currentTierStart = metrics.satechRentPerUnit === PRICING.TIER_1.SATECH_RENT ? 0 : PRICING.TIER_1.LIMIT;
+    const currentTierStart = metrics.novaRentPerUnit === pricing.TIER_1.NOVA_RENT ? 0 : pricing.TIER_1.LIMIT;
     const totalRange = nextTier.nextLimit - currentTierStart;
     const currentProgress = units - currentTierStart;
     return Math.min(100, Math.max(0, (currentProgress / totalRange) * 100));
@@ -162,20 +166,29 @@ export const Simulator: React.FC = () => {
                     <Calculator className="w-4 h-4 text-blue-500" />
                     Unidades Activas
                 </label>
-                <button 
-                    onClick={() => setShowSettings(!showSettings)}
-                    className={`p-1.5 rounded-full transition-colors ${showSettings ? 'bg-slate-100 text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
-                    title="Configuración"
-                >
-                    <Settings size={16} />
-                </button>
+                <div className="flex gap-1">
+                  <button
+                      onClick={() => setShowConfigModal(true)}
+                      className="p-1.5 rounded-full text-slate-400 hover:text-blue-600 hover:bg-slate-100 transition-colors"
+                      title="Configurar Precios"
+                  >
+                      <Sliders size={16} />
+                  </button>
+                  <button
+                      onClick={() => setShowSpeedSettings(!showSpeedSettings)}
+                      className={`p-1.5 rounded-full transition-colors ${showSpeedSettings ? 'bg-slate-100 text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+                      title="Configurar Velocidad"
+                  >
+                      <Gauge size={16} />
+                  </button>
+                </div>
               </div>
 
               {/* Speed Settings Panel */}
-              {showSettings && (
+              {showSpeedSettings && (
                   <div className="mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200 animate-in slide-in-from-top-2">
                     <h5 className="text-xs font-bold text-slate-700 mb-3 flex items-center gap-2">
-                        <Gauge size={12} /> Velocidad
+                        <Gauge size={12} /> Velocidad de Simulación
                     </h5>
                     <div className="grid grid-cols-3 gap-2">
                         {(['slow', 'normal', 'fast'] as const).map((s) => (
@@ -260,7 +273,7 @@ export const Simulator: React.FC = () => {
                                 {units === 30 ? '¡Nivel Intermedio!' : '¡Nivel Avanzado!'}
                             </h4>
                             <p className="text-emerald-700 text-sm leading-relaxed mb-2">
-                                Has superado las {units} unidades. Tu costo baja a <strong>${metrics.satechRentPerUnit}</strong>.
+                                Has superado las {units} unidades. Tu costo baja a <strong>${metrics.novaRentPerUnit}</strong>.
                             </p>
                             <div className="text-xs font-semibold text-emerald-600/70 uppercase tracking-wide flex items-center gap-1">
                                 Continuando en 7s...
@@ -313,21 +326,21 @@ export const Simulator: React.FC = () => {
                         <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">1</span>
                         <p className="text-sm text-slate-600 leading-relaxed">
                             <strong className="text-slate-900 block mb-1">Inversión Smart</strong>
-                            Hardware GPS a precio distribuidor (${PRICING.GPS_SALE_PRICE.toLocaleString()}).
+                            Hardware GPS a precio distribuidor (${pricing.GPS_SALE_PRICE.toLocaleString()}).
                         </p>
                     </li>
                     <li className="flex gap-4">
                         <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">2</span>
                         <p className="text-sm text-slate-600 leading-relaxed">
                             <strong className="text-slate-900 block mb-1">Renta Mensual</strong>
-                            Cobras ${PRICING.CLIENT_RENTAL_PRICE} a tus clientes. Flujo constante.
+                            Cobras ${pricing.CLIENT_RENTAL_PRICE} a tus clientes. Flujo constante.
                         </p>
                     </li>
                     <li className="flex gap-4">
                         <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">3</span>
                         <p className="text-sm text-slate-600 leading-relaxed">
                             <strong className="text-slate-900 block mb-1">Escala</strong>
-                            Al superar {PRICING.TIER_1.LIMIT} y {PRICING.TIER_2.LIMIT} unidades, tu costo baja.
+                            Al superar {pricing.TIER_1.LIMIT} y {pricing.TIER_2.LIMIT} unidades, tu costo baja.
                         </p>
                     </li>
                 </ul>
@@ -361,8 +374,8 @@ export const Simulator: React.FC = () => {
                />
                <ResultsCard 
                  title="Costo Plataforma" 
-                 value={metrics.totalSatechRent} 
-                 subtitle={`$${metrics.satechRentPerUnit} por unidad`}
+                 value={metrics.totalNovaRent}
+                 subtitle={`$${metrics.novaRentPerUnit} por unidad`}
                  icon={DollarSign}
                  variant="secondary"
                />
@@ -377,7 +390,7 @@ export const Simulator: React.FC = () => {
                    <div className="flex-grow text-center md:text-left">
                        <h4 className="text-emerald-400 text-xs md:text-sm font-bold uppercase tracking-wider mb-2">Resumen Financiero</h4>
                        <p className="text-lg md:text-2xl leading-normal font-light">
-                           Con <strong className="text-white font-bold">{units} unidades</strong>, pagas <span className="text-slate-400">${metrics.totalSatechRent.toLocaleString()}</span> a SATECH y te quedas con <strong className="text-emerald-400 font-bold bg-emerald-400/10 px-2 py-1 rounded border border-emerald-400/20">${metrics.totalPartnerProfit.toLocaleString()}</strong> de utilidad pura mensual.
+                           Con <strong className="text-white font-bold">{units} unidades</strong>, pagas <span className="text-slate-400">${metrics.totalNovaRent.toLocaleString()}</span> a NOVA y te quedas con <strong className="text-emerald-400 font-bold bg-emerald-400/10 px-2 py-1 rounded border border-emerald-400/20">${metrics.totalPartnerProfit.toLocaleString()}</strong> de utilidad pura mensual.
                        </p>
                    </div>
                </div>
@@ -399,22 +412,23 @@ export const Simulator: React.FC = () => {
                 <h4 className="font-bold text-slate-900 mb-4">Tabulador de Ganancias</h4>
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                     <div className="bg-slate-50 p-2 rounded border border-slate-100">
-                        <div className="font-bold text-slate-800">1-{PRICING.TIER_1.LIMIT} GPS</div>
-                        <div className="text-emerald-600 font-bold mt-1">${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_1.SATECH_RENT} gana</div>
+                        <div className="font-bold text-slate-800">1-{pricing.TIER_1.LIMIT} GPS</div>
+                        <div className="text-emerald-600 font-bold mt-1">${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_1.NOVA_RENT} gana</div>
                     </div>
                     <div className="bg-slate-50 p-2 rounded border border-slate-100">
-                        <div className="font-bold text-slate-800">{PRICING.TIER_1.LIMIT + 1}-{PRICING.TIER_2.LIMIT} GPS</div>
-                        <div className="text-emerald-600 font-bold mt-1">${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_2.SATECH_RENT} gana</div>
+                        <div className="font-bold text-slate-800">{pricing.TIER_1.LIMIT + 1}-{pricing.TIER_2.LIMIT} GPS</div>
+                        <div className="text-emerald-600 font-bold mt-1">${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_2.NOVA_RENT} gana</div>
                     </div>
                     <div className="bg-slate-50 p-2 rounded border border-slate-100">
-                        <div className="font-bold text-slate-800">{PRICING.TIER_2.LIMIT + 1}+ GPS</div>
-                        <div className="text-emerald-600 font-bold mt-1">${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_3.SATECH_RENT} gana</div>
+                        <div className="font-bold text-slate-800">{pricing.TIER_2.LIMIT + 1}+ GPS</div>
+                        <div className="text-emerald-600 font-bold mt-1">${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_3.NOVA_RENT} gana</div>
                     </div>
                 </div>
             </div>
           </div>
         </div>
       </div>
+      <SettingsModal isOpen={showConfigModal} onClose={() => setShowConfigModal(false)} />
     </section>
   );
 };
