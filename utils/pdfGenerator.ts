@@ -1,10 +1,11 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { PRICING, calculateMetrics } from '../constants';
+import { calculateMetrics } from './calculations';
+import { PricingConfig } from '../types';
 
-export const generatePDF = (currentUnits: number) => {
+export const generatePDF = (currentUnits: number, pricing: PricingConfig) => {
   const doc = new jsPDF();
-  const metrics = calculateMetrics(currentUnits);
+  const metrics = calculateMetrics(currentUnits, pricing);
   
   // Color Palette
   const colors = {
@@ -101,7 +102,7 @@ export const generatePDF = (currentUnits: number) => {
   autoTable(doc, {
     startY: yPos,
     body: [
-      ['Precio de Renta a Cliente', `$${PRICING.CLIENT_RENTAL_PRICE.toFixed(2)}`, 'Precio sugerido al cliente final'],
+      ['Precio de Renta a Cliente', `$${pricing.CLIENT_RENTAL_PRICE.toFixed(2)}`, 'Precio sugerido al cliente final'],
       ['Costo Plataforma SATECH', `($${metrics.satechRentPerUnit.toFixed(2)})`, `Tarifa preferencial nivel ${metrics.currentTierName}`],
       ['Utilidad por Unidad', `$${metrics.partnerProfitPerUnit.toFixed(2)}`, 'Margen neto antes de impuestos'],
       ['TOTAL UNIDADES', `${currentUnits}`, 'Dispositivos activos en plataforma'],
@@ -137,24 +138,24 @@ export const generatePDF = (currentUnits: number) => {
   const tableData = [
     {
       level: 'Nivel Inicial',
-      range: `1 - ${PRICING.TIER_1.LIMIT} Unidades`,
-      cost: `$${PRICING.TIER_1.SATECH_RENT}`,
-      profit: `$${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_1.SATECH_RENT}`,
-      margin: `${((PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_1.SATECH_RENT)/PRICING.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
+      range: `1 - ${pricing.TIER_1.LIMIT} Unidades`,
+      cost: `$${pricing.TIER_1.SATECH_RENT}`,
+      profit: `$${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_1.SATECH_RENT}`,
+      margin: `${((pricing.CLIENT_RENTAL_PRICE - pricing.TIER_1.SATECH_RENT)/pricing.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
     },
     {
       level: 'Nivel Intermedio',
-      range: `${PRICING.TIER_1.LIMIT + 1} - ${PRICING.TIER_2.LIMIT} Unidades`,
-      cost: `$${PRICING.TIER_2.SATECH_RENT}`,
-      profit: `$${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_2.SATECH_RENT}`,
-      margin: `${((PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_2.SATECH_RENT)/PRICING.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
+      range: `${pricing.TIER_1.LIMIT + 1} - ${pricing.TIER_2.LIMIT} Unidades`,
+      cost: `$${pricing.TIER_2.SATECH_RENT}`,
+      profit: `$${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_2.SATECH_RENT}`,
+      margin: `${((pricing.CLIENT_RENTAL_PRICE - pricing.TIER_2.SATECH_RENT)/pricing.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
     },
     {
       level: 'Nivel Avanzado',
-      range: `${PRICING.TIER_2.LIMIT + 1}+ Unidades`,
-      cost: `$${PRICING.TIER_3.SATECH_RENT}`,
-      profit: `$${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_3.SATECH_RENT}`,
-      margin: `${((PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_3.SATECH_RENT)/PRICING.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
+      range: `${pricing.TIER_2.LIMIT + 1}+ Unidades`,
+      cost: `$${pricing.TIER_3.SATECH_RENT}`,
+      profit: `$${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_3.SATECH_RENT}`,
+      margin: `${((pricing.CLIENT_RENTAL_PRICE - pricing.TIER_3.SATECH_RENT)/pricing.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
     }
   ];
 
