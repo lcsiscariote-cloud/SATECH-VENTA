@@ -1,10 +1,11 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { PRICING, calculateMetrics } from '../constants';
+import { calculateMetrics } from './calculations';
+import { PricingConfig } from '../types';
 
-export const generatePDF = (currentUnits: number) => {
+export const generatePDF = (currentUnits: number, pricing: PricingConfig) => {
   const doc = new jsPDF();
-  const metrics = calculateMetrics(currentUnits);
+  const metrics = calculateMetrics(currentUnits, pricing);
   
   // Color Palette
   const colors = {
@@ -24,7 +25,7 @@ export const generatePDF = (currentUnits: number) => {
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(24);
   doc.setFont('helvetica', 'bold');
-  doc.text('SATECH', 15, 20);
+  doc.text('NOVA', 15, 20);
   
   doc.setFontSize(12);
   doc.setFont('helvetica', 'normal');
@@ -101,8 +102,8 @@ export const generatePDF = (currentUnits: number) => {
   autoTable(doc, {
     startY: yPos,
     body: [
-      ['Precio de Renta a Cliente', `$${PRICING.CLIENT_RENTAL_PRICE.toFixed(2)}`, 'Precio sugerido al cliente final'],
-      ['Costo Plataforma SATECH', `($${metrics.satechRentPerUnit.toFixed(2)})`, `Tarifa preferencial nivel ${metrics.currentTierName}`],
+      ['Precio de Renta a Cliente', `$${pricing.CLIENT_RENTAL_PRICE.toFixed(2)}`, 'Precio sugerido al cliente final'],
+      ['Costo Plataforma NOVA', `($${metrics.novaRentPerUnit.toFixed(2)})`, `Tarifa preferencial nivel ${metrics.currentTierName}`],
       ['Utilidad por Unidad', `$${metrics.partnerProfitPerUnit.toFixed(2)}`, 'Margen neto antes de impuestos'],
       ['TOTAL UNIDADES', `${currentUnits}`, 'Dispositivos activos en plataforma'],
       ['TOTAL UTILIDAD', `$${metrics.totalPartnerProfit.toLocaleString()}`, 'Ganancia mensual recurrente']
@@ -123,7 +124,7 @@ export const generatePDF = (currentUnits: number) => {
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(colors.primary[0], colors.primary[1], colors.primary[2]);
-  doc.text('Tabulador de Rentabilidad SATECH', 15, yPos);
+  doc.text('Tabulador de Rentabilidad NOVA', 15, yPos);
 
   yPos += 8;
   doc.setFontSize(10);
@@ -137,30 +138,30 @@ export const generatePDF = (currentUnits: number) => {
   const tableData = [
     {
       level: 'Nivel Inicial',
-      range: `1 - ${PRICING.TIER_1.LIMIT} Unidades`,
-      cost: `$${PRICING.TIER_1.SATECH_RENT}`,
-      profit: `$${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_1.SATECH_RENT}`,
-      margin: `${((PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_1.SATECH_RENT)/PRICING.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
+      range: `1 - ${pricing.TIER_1.LIMIT} Unidades`,
+      cost: `$${pricing.TIER_1.NOVA_RENT}`,
+      profit: `$${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_1.NOVA_RENT}`,
+      margin: `${((pricing.CLIENT_RENTAL_PRICE - pricing.TIER_1.NOVA_RENT)/pricing.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
     },
     {
       level: 'Nivel Intermedio',
-      range: `${PRICING.TIER_1.LIMIT + 1} - ${PRICING.TIER_2.LIMIT} Unidades`,
-      cost: `$${PRICING.TIER_2.SATECH_RENT}`,
-      profit: `$${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_2.SATECH_RENT}`,
-      margin: `${((PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_2.SATECH_RENT)/PRICING.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
+      range: `${pricing.TIER_1.LIMIT + 1} - ${pricing.TIER_2.LIMIT} Unidades`,
+      cost: `$${pricing.TIER_2.NOVA_RENT}`,
+      profit: `$${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_2.NOVA_RENT}`,
+      margin: `${((pricing.CLIENT_RENTAL_PRICE - pricing.TIER_2.NOVA_RENT)/pricing.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
     },
     {
       level: 'Nivel Avanzado',
-      range: `${PRICING.TIER_2.LIMIT + 1}+ Unidades`,
-      cost: `$${PRICING.TIER_3.SATECH_RENT}`,
-      profit: `$${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_3.SATECH_RENT}`,
-      margin: `${((PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_3.SATECH_RENT)/PRICING.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
+      range: `${pricing.TIER_2.LIMIT + 1}+ Unidades`,
+      cost: `$${pricing.TIER_3.NOVA_RENT}`,
+      profit: `$${pricing.CLIENT_RENTAL_PRICE - pricing.TIER_3.NOVA_RENT}`,
+      margin: `${((pricing.CLIENT_RENTAL_PRICE - pricing.TIER_3.NOVA_RENT)/pricing.CLIENT_RENTAL_PRICE * 100).toFixed(1)}%`
     }
   ];
 
   autoTable(doc, {
     startY: yPos,
-    head: [['Nivel de Partner', 'Rango de Flota', 'Costo SATECH', 'Tu Utilidad (u)', 'Margen %']],
+    head: [['Nivel de Partner', 'Rango de Flota', 'Costo NOVA', 'Tu Utilidad (u)', 'Margen %']],
     body: tableData.map(row => [row.level, row.range, row.cost, row.profit, row.margin]),
     theme: 'grid',
     headStyles: {
@@ -193,8 +194,8 @@ export const generatePDF = (currentUnits: number) => {
   doc.setFontSize(9);
   doc.setTextColor(colors.primary[0], colors.primary[1], colors.primary[2]);
   doc.setFont('helvetica', 'bold');
-  doc.text('SATECH GPS Solutions | www.satech.com | contacto@satech.com', 105, pageHeight - 12, { align: 'center' });
+  doc.text('NOVA GPS Solutions | www.nova.com | contacto@nova.com', 105, pageHeight - 12, { align: 'center' });
 
   // Save
-  doc.save(`SATECH_Proyeccion_Rentabilidad_${currentUnits}u.pdf`);
+  doc.save(`NOVA_Proyeccion_Rentabilidad_${currentUnits}u.pdf`);
 };

@@ -1,5 +1,5 @@
 {
-  "name": "SATECH Partner Profit Simulator",
-  "description": "Interactive tool for SATECH partners to simulate potential earnings based on GPS unit sales volume and tiered rental models.",
+  "name": "NOVA Partner Profit Simulator",
+  "description": "Interactive tool for NOVA partners to simulate potential earnings based on GPS unit sales volume and tiered rental models.",
   "requestFramePermissions": []
 }

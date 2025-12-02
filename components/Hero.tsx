@@ -21,11 +21,11 @@ export const Hero: React.FC<HeroProps> = ({ onStartSimulation }) => {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            <span className="text-slate-300 text-[10px] md:text-xs font-semibold tracking-wide uppercase">Programa de Partners 2024</span>
+            <span className="text-slate-300 text-[10px] md:text-xs font-semibold tracking-wide uppercase">Programa de Partners 2025 - 2026</span>
           </div>
           
           <h1 className="text-3xl md:text-6xl lg:text-7xl font-bold tracking-tight mb-6 md:mb-8 leading-tight">
-            Conviértete en Partner SATECH y genera <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-400 to-emerald-400">Ingresos Recurrentes</span>
+            Conviértete en Partner NOVA y genera <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-400 to-emerald-400">Ingresos Recurrentes</span>
           </h1>
           
           <p className="text-base md:text-xl text-slate-400 mb-8 md:mb-10 max-w-3xl mx-auto leading-relaxed px-2">
