@@ -1,0 +1,414 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { calculateMetrics, getNextTierInfo, PRICING } from '../constants';
+import { SimulationMetrics } from '../types';
+import { ProfitChart } from './ProfitChart';
+import { ResultsCard } from './ResultsCard';
+import { Calculator, DollarSign, Wallet, Users, TrendingUp, Info, Pause, Rocket, Settings, Gauge, CheckCircle2, Lock, ArrowUpCircle } from 'lucide-react';
+
+export const Simulator: React.FC = () => {
+  const [units, setUnits] = useState<number>(10);
+  const [inputValue, setInputValue] = useState<string>("10");
+  const [metrics, setMetrics] = useState<SimulationMetrics>(calculateMetrics(10));
+  const [nextTier, setNextTier] = useState<any>(null);
+  
+  // Animation state
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [isPausedForTier, setIsPausedForTier] = useState(false); // New state for the 7s pause
+  const [showSettings, setShowSettings] = useState(false);
+  const [animationSpeed, setAnimationSpeed] = useState<'slow' | 'normal' | 'fast'>('normal');
+  const animationIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const pauseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastPausedAtRef = useRef<number>(0); // Prevent double pausing at the same number
+
+  // Slower speeds as requested
+  const speeds = {
+    slow: 300,
+    normal: 150,
+    fast: 60
+  };
+
+  useEffect(() => {
+    setMetrics(calculateMetrics(units));
+    setNextTier(getNextTierInfo(units));
+    
+    if (isAnimating || isPausedForTier) {
+        setInputValue(units.toString());
+    }
+  }, [units, isAnimating, isPausedForTier]);
+
+  // Handle Animation Loop
+  useEffect(() => {
+    // Clear existing interval
+    if (animationIntervalRef.current) {
+        clearInterval(animationIntervalRef.current);
+        animationIntervalRef.current = null;
+    }
+
+    // Don't start interval if we are manually paused or in the 7s tier pause
+    if (!isAnimating || isPausedForTier) return;
+
+    animationIntervalRef.current = setInterval(() => {
+      setUnits(prev => {
+        // Stop condition
+        if (prev >= 200) {
+          setIsAnimating(false);
+          return 200;
+        }
+
+        const nextVal = prev + 1;
+
+        // Check for Tier Pauses (30 and 50)
+        // We pause exactly ON the number to show the result
+        if ((nextVal === PRICING.TIER_1.LIMIT || nextVal === PRICING.TIER_2.LIMIT) && lastPausedAtRef.current !== nextVal) {
+            handleTierPause(nextVal);
+            return nextVal; 
+        }
+
+        return nextVal;
+      });
+    }, speeds[animationSpeed]);
+
+    return () => {
+      if (animationIntervalRef.current) clearInterval(animationIntervalRef.current);
+    };
+  }, [isAnimating, isPausedForTier, animationSpeed]);
+
+  const handleTierPause = (tierUnit: number) => {
+      setIsPausedForTier(true);
+      lastPausedAtRef.current = tierUnit;
+      
+      // Wait 7 seconds then resume
+      if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
+      pauseTimeoutRef.current = setTimeout(() => {
+          setIsPausedForTier(false);
+      }, 7000);
+  };
+
+  const toggleAnimation = () => {
+    if (isAnimating || isPausedForTier) {
+        // Manual stop
+        setIsAnimating(false);
+        setIsPausedForTier(false);
+        if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
+    } else {
+        // Start logic
+        if (units >= 190) {
+            setUnits(1);
+            lastPausedAtRef.current = 0; // Reset pause memory
+        }
+        setIsAnimating(true);
+    }
+  };
+
+  const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    stopAnimation();
+    const val = parseInt(e.target.value, 10);
+    setUnits(val);
+    setInputValue(val.toString());
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    stopAnimation();
+    const rawVal = e.target.value;
+    setInputValue(rawVal);
+    
+    if (rawVal === '') return;
+
+    const val = parseInt(rawVal, 10);
+    if (!isNaN(val) && val >= 0) {
+      setUnits(val);
+    }
+  };
+
+  const stopAnimation = () => {
+      setIsAnimating(false);
+      setIsPausedForTier(false);
+      if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
+  };
+
+  const handleBlur = () => {
+    if (inputValue === '' || parseInt(inputValue, 10) < 1) {
+        setUnits(1);
+        setInputValue("1");
+    }
+  }
+
+  const calculateProgress = () => {
+    if (!nextTier) return 100;
+    const currentTierStart = metrics.satechRentPerUnit === PRICING.TIER_1.SATECH_RENT ? 0 : PRICING.TIER_1.LIMIT;
+    const totalRange = nextTier.nextLimit - currentTierStart;
+    const currentProgress = units - currentTierStart;
+    return Math.min(100, Math.max(0, (currentProgress / totalRange) * 100));
+  };
+
+  return (
+    <section id="simulator" className="py-24 bg-slate-50 relative overflow-hidden">
+       <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none"></div>
+
+      <div className="container mx-auto px-4 md:px-6 relative z-10">
+        <div className="text-center mb-16">
+          <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-6 tracking-tight">Simulador de Ganancias</h2>
+          <p className="text-xl text-slate-600 max-w-2xl mx-auto font-light leading-relaxed">
+            Descubre el potencial de tu negocio. Ajusta el número de unidades para ver cómo tu rentabilidad aumenta drásticamente al escalar tu flota.
+          </p>
+        </div>
+
+        <div className="grid lg:grid-cols-12 gap-8 items-start">
+          
+          {/* Controls Section */}
+          <div className="lg:col-span-4 space-y-6 sticky top-24 z-20">
+            <div className={`bg-white p-8 rounded-3xl shadow-xl border overflow-hidden relative group transition-all duration-300 ${isAnimating || isPausedForTier ? 'shadow-blue-500/20 border-blue-400 ring-2 ring-blue-400/20' : 'shadow-slate-200/50 border-slate-100 hover:shadow-2xl hover:shadow-slate-200/60'}`}>
+              <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-blue-500 to-emerald-500"></div>
+              
+              {/* Header Settings */}
+              <div className="flex justify-between items-center mb-2">
+                <label className="text-slate-500 font-bold flex items-center gap-2 text-xs uppercase tracking-wider">
+                    <Calculator className="w-4 h-4 text-blue-500" />
+                    Unidades Activas
+                </label>
+                <button 
+                    onClick={() => setShowSettings(!showSettings)}
+                    className={`p-1.5 rounded-full transition-colors ${showSettings ? 'bg-slate-100 text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+                    title="Configuración de simulación"
+                >
+                    <Settings size={16} />
+                </button>
+              </div>
+
+              {/* Speed Settings Panel */}
+              {showSettings && (
+                  <div className="mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200 animate-in slide-in-from-top-2">
+                    <h5 className="text-xs font-bold text-slate-700 mb-3 flex items-center gap-2">
+                        <Gauge size={12} /> Velocidad de Animación
+                    </h5>
+                    <div className="grid grid-cols-3 gap-2">
+                        {(['slow', 'normal', 'fast'] as const).map((s) => (
+                            <button
+                                key={s}
+                                onClick={() => setAnimationSpeed(s)}
+                                className={`text-xs py-2 px-1 rounded-lg font-medium transition-all ${
+                                    animationSpeed === s 
+                                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
+                                    : 'bg-white text-slate-600 border border-slate-200 hover:border-blue-300 hover:bg-slate-50'
+                                }`}
+                            >
+                                {s === 'slow' ? 'Lenta' : s === 'normal' ? 'Normal' : 'Rápida'}
+                            </button>
+                        ))}
+                    </div>
+                  </div>
+              )}
+              
+              {/* Input Display */}
+              <div className="flex items-center gap-2 mb-8 relative border-b border-slate-100 pb-2">
+                <span className="text-3xl text-slate-300 font-light select-none">#</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="10000"
+                  value={inputValue}
+                  onChange={handleInputChange}
+                  onBlur={handleBlur}
+                  className="w-full text-5xl font-bold text-slate-900 focus:outline-none bg-transparent placeholder:text-slate-200 transition-colors"
+                  placeholder="0"
+                />
+              </div>
+
+              {/* Slider */}
+              <div className="relative mb-8">
+                 <input
+                  type="range"
+                  min="1"
+                  max="200" 
+                  value={units > 200 ? 200 : units} 
+                  onChange={handleSliderChange}
+                  className="w-full h-3 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all range-slider"
+                />
+                <div className="flex justify-between text-xs text-slate-400 mt-3 font-medium px-1">
+                    <span>1</span>
+                    <span>100</span>
+                    <span>200</span>
+                </div>
+              </div>
+
+              {/* Main Action Button */}
+              <button 
+                onClick={toggleAnimation}
+                className={`w-full py-4 rounded-xl flex items-center justify-center gap-2 font-bold transition-all transform active:scale-95 ${
+                    isAnimating || isPausedForTier
+                    ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200' 
+                    : 'bg-slate-900 text-white hover:bg-slate-800 shadow-lg shadow-slate-900/20'
+                }`}
+              >
+                {isAnimating || isPausedForTier ? (
+                    <>
+                        <Pause size={18} fill="currentColor" /> {isPausedForTier ? 'Analizando Nivel...' : 'Pausar Simulación'}
+                    </>
+                ) : (
+                    <>
+                        <Rocket size={18} /> Proyectar Crecimiento
+                    </>
+                )}
+              </button>
+
+              {/* Dynamic Feedback Area */}
+              <div className="mt-6 pt-6 border-t border-slate-100 min-h-[140px]">
+                {isPausedForTier ? (
+                   // Tier Success State
+                   <div className="bg-emerald-50 rounded-2xl p-5 border border-emerald-200 animate-in zoom-in duration-300 shadow-sm">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-emerald-100 rounded-full text-emerald-600 shrink-0">
+                             <CheckCircle2 size={24} />
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-emerald-900 text-lg leading-tight mb-1">
+                                {units === 30 ? '¡Nivel Intermedio!' : '¡Nivel Avanzado!'}
+                            </h4>
+                            <p className="text-emerald-700 text-sm leading-relaxed mb-2">
+                                Has superado las {units} unidades. Tu costo baja a <strong>${metrics.satechRentPerUnit}</strong> y tu utilidad explota.
+                            </p>
+                            <div className="text-xs font-semibold text-emerald-600/70 uppercase tracking-wide flex items-center gap-1">
+                                Continuando en 7s...
+                            </div>
+                        </div>
+                      </div>
+                   </div>
+                ) : nextTier ? (
+                    // Progression State
+                    <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
+                        <div className="flex justify-between items-center mb-3">
+                            <span className="text-xs font-bold text-slate-500 uppercase flex items-center gap-1">
+                                Siguiente Meta <Lock size={12} />
+                            </span>
+                            <span className="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-1 rounded-full">{nextTier.nextLimit} unidades</span>
+                        </div>
+                        <div className="w-full bg-slate-200 rounded-full h-2.5 mb-3 overflow-hidden">
+                            <div 
+                                className="bg-gradient-to-r from-blue-500 to-blue-400 h-full rounded-full transition-all duration-500 ease-out"
+                                style={{ width: `${calculateProgress()}%` }}
+                            ></div>
+                        </div>
+                        <p className="text-sm text-slate-600 leading-snug">
+                            ¡Solo faltan <strong className="text-slate-900">{nextTier.unitsNeeded} unidades</strong> para ganar <strong className="text-emerald-600">${nextTier.nextProfit}/u</strong>!
+                        </p>
+                    </div>
+                ) : (
+                    // Max Level State
+                    <div className="bg-emerald-50 rounded-2xl p-4 border border-emerald-100 animate-in fade-in zoom-in duration-500">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 bg-emerald-100 rounded-full text-emerald-600">
+                                <TrendingUp size={20} />
+                            </div>
+                            <div>
+                                <h4 className="font-bold text-emerald-900 text-sm">¡Nivel Máximo Alcanzado!</h4>
+                                <p className="text-xs text-emerald-700 mt-1">Tu rentabilidad es insuperable.</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+              </div>
+            </div>
+
+            {/* Static Info Box */}
+            <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200/60 hidden lg:block">
+                <h4 className="font-bold text-slate-900 mb-6 flex items-center gap-2">
+                    <span className="w-1 h-6 bg-blue-500 rounded-full"></span>
+                    Modelo de Negocio
+                </h4>
+                <ul className="space-y-6">
+                    <li className="flex gap-4">
+                        <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">1</span>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                            <strong className="text-slate-900 block mb-1">Inversión Smart</strong>
+                            Hardware GPS de última generación a precio de distribuidor (${PRICING.GPS_SALE_PRICE.toLocaleString()} c/u).
+                        </p>
+                    </li>
+                    <li className="flex gap-4">
+                        <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">2</span>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                            <strong className="text-slate-900 block mb-1">Renta Mensual</strong>
+                            Cobras ${PRICING.CLIENT_RENTAL_PRICE} a tus clientes. Flujo de caja constante y predecible.
+                        </p>
+                    </li>
+                    <li className="flex gap-4">
+                        <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-sm border border-slate-200">3</span>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                            <strong className="text-slate-900 block mb-1">Economía de Escala</strong>
+                            Al superar {PRICING.TIER_1.LIMIT} y {PRICING.TIER_2.LIMIT} unidades, tu costo baja y tu ganancia neta sube automáticamente.
+                        </p>
+                    </li>
+                </ul>
+            </div>
+          </div>
+
+          {/* Results Section */}
+          <div className="lg:col-span-8 space-y-6">
+            
+            {/* KPI Cards */}
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+               <ResultsCard 
+                 title="Tu Utilidad Mensual" 
+                 value={metrics.totalPartnerProfit} 
+                 subtitle={`$${metrics.partnerProfitPerUnit} netos por unidad`}
+                 icon={Wallet}
+                 variant="primary"
+                 highlight={true}
+               />
+               <ResultsCard 
+                 title="Facturación Total" 
+                 value={metrics.totalClientRent} 
+                 subtitle={`${units} clientes activos`}
+                 icon={Users}
+                 variant="neutral"
+               />
+               <ResultsCard 
+                 title="Costo Plataforma" 
+                 value={metrics.totalSatechRent} 
+                 subtitle={`$${metrics.satechRentPerUnit} por unidad`}
+                 icon={DollarSign}
+                 variant="secondary"
+               />
+            </div>
+
+            {/* Financial Summary */}
+            <div className={`bg-slate-900 rounded-2xl p-8 text-white shadow-2xl shadow-slate-900/10 flex flex-col md:flex-row items-center gap-6 border border-slate-800 transition-all duration-500 ${isPausedForTier ? 'ring-4 ring-emerald-500/50 scale-[1.02]' : ''}`}>
+               <div className="p-4 bg-white/10 rounded-full shrink-0">
+                   <TrendingUp className="w-8 h-8 text-emerald-400" />
+               </div>
+               <div>
+                   <h4 className="text-emerald-400 text-sm font-bold uppercase tracking-wider mb-2">Resumen Financiero</h4>
+                   <p className="text-xl md:text-2xl leading-normal font-light">
+                       Con <strong className="text-white font-bold">{units} unidades</strong>, pagas <span className="text-slate-400">${metrics.totalSatechRent.toLocaleString()}</span> a SATECH y te quedas con <strong className="text-emerald-400 font-bold bg-emerald-400/10 px-2 py-1 rounded border border-emerald-400/20">${metrics.totalPartnerProfit.toLocaleString()}</strong> de utilidad pura mensual.
+                   </p>
+               </div>
+            </div>
+
+            {/* Chart */}
+            <div className="pt-2">
+                <ProfitChart currentUnits={units} />
+            </div>
+
+             {/* Mobile Table Fallback */}
+             <div className="lg:hidden bg-white p-6 rounded-2xl border border-slate-200 mt-8">
+                <h4 className="font-bold text-slate-900 mb-4">Tabulador de Ganancias</h4>
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="bg-slate-50 p-2 rounded border border-slate-100">
+                        <div className="font-bold text-slate-800">1-{PRICING.TIER_1.LIMIT} GPS</div>
+                        <div className="text-emerald-600 font-bold mt-1">${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_1.SATECH_RENT} gana</div>
+                    </div>
+                    <div className="bg-slate-50 p-2 rounded border border-slate-100">
+                        <div className="font-bold text-slate-800">{PRICING.TIER_1.LIMIT + 1}-{PRICING.TIER_2.LIMIT} GPS</div>
+                        <div className="text-emerald-600 font-bold mt-1">${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_2.SATECH_RENT} gana</div>
+                    </div>
+                    <div className="bg-slate-50 p-2 rounded border border-slate-100">
+                        <div className="font-bold text-slate-800">{PRICING.TIER_2.LIMIT + 1}+ GPS</div>
+                        <div className="text-emerald-600 font-bold mt-1">${PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_3.SATECH_RENT} gana</div>
+                    </div>
+                </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
