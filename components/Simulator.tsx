@@ -3,7 +3,8 @@ import { calculateMetrics, getNextTierInfo, PRICING } from '../constants';
 import { SimulationMetrics } from '../types';
 import { ProfitChart } from './ProfitChart';
 import { ResultsCard } from './ResultsCard';
-import { Calculator, DollarSign, Wallet, Users, TrendingUp, Info, Pause, Rocket, Settings, Gauge, CheckCircle2, Lock, ArrowUpCircle } from 'lucide-react';
+import { generatePDF } from '../utils/pdfGenerator';
+import { Calculator, DollarSign, Wallet, Users, TrendingUp, Info, Pause, Rocket, Settings, Gauge, CheckCircle2, Lock, ArrowUpCircle, FileDown } from 'lucide-react';
 
 export const Simulator: React.FC = () => {
   const [units, setUnits] = useState<number>(10);
@@ -132,6 +133,10 @@ export const Simulator: React.FC = () => {
         setInputValue("1");
     }
   }
+
+  const handleDownloadPDF = () => {
+      generatePDF(units);
+  };
 
   const calculateProgress = () => {
     if (!nextTier) return 100;
@@ -371,15 +376,28 @@ export const Simulator: React.FC = () => {
             </div>
 
             {/* Financial Summary */}
-            <div className={`bg-slate-900 rounded-2xl p-8 text-white shadow-2xl shadow-slate-900/10 flex flex-col md:flex-row items-center gap-6 border border-slate-800 transition-all duration-500 ${isPausedForTier ? 'ring-4 ring-emerald-500/50 scale-[1.02]' : ''}`}>
-               <div className="p-4 bg-white/10 rounded-full shrink-0">
-                   <TrendingUp className="w-8 h-8 text-emerald-400" />
+            <div className={`bg-slate-900 rounded-2xl p-8 text-white shadow-2xl shadow-slate-900/10 flex flex-col items-start gap-6 border border-slate-800 transition-all duration-500 ${isPausedForTier ? 'ring-4 ring-emerald-500/50 scale-[1.02]' : ''}`}>
+               <div className="flex flex-col md:flex-row items-center gap-6 w-full">
+                   <div className="p-4 bg-white/10 rounded-full shrink-0">
+                       <TrendingUp className="w-8 h-8 text-emerald-400" />
+                   </div>
+                   <div className="flex-grow">
+                       <h4 className="text-emerald-400 text-sm font-bold uppercase tracking-wider mb-2">Resumen Financiero</h4>
+                       <p className="text-xl md:text-2xl leading-normal font-light">
+                           Con <strong className="text-white font-bold">{units} unidades</strong>, pagas <span className="text-slate-400">${metrics.totalSatechRent.toLocaleString()}</span> a SATECH y te quedas con <strong className="text-emerald-400 font-bold bg-emerald-400/10 px-2 py-1 rounded border border-emerald-400/20">${metrics.totalPartnerProfit.toLocaleString()}</strong> de utilidad pura mensual.
+                       </p>
+                   </div>
                </div>
-               <div>
-                   <h4 className="text-emerald-400 text-sm font-bold uppercase tracking-wider mb-2">Resumen Financiero</h4>
-                   <p className="text-xl md:text-2xl leading-normal font-light">
-                       Con <strong className="text-white font-bold">{units} unidades</strong>, pagas <span className="text-slate-400">${metrics.totalSatechRent.toLocaleString()}</span> a SATECH y te quedas con <strong className="text-emerald-400 font-bold bg-emerald-400/10 px-2 py-1 rounded border border-emerald-400/20">${metrics.totalPartnerProfit.toLocaleString()}</strong> de utilidad pura mensual.
-                   </p>
+               
+               {/* PDF Download Button Area */}
+               <div className="w-full pt-4 border-t border-slate-800 flex justify-end">
+                  <button 
+                    onClick={handleDownloadPDF}
+                    className="group flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-white transition-all bg-white/5 hover:bg-emerald-600/20 px-5 py-2.5 rounded-lg border border-transparent hover:border-emerald-500/30"
+                  >
+                    <FileDown size={18} className="group-hover:text-emerald-400 transition-colors" />
+                    Descargar Reporte PDF
+                  </button>
                </div>
             </div>
 

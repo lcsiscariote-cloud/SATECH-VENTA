@@ -36,13 +36,29 @@ const PulsingDot = (props: any) => {
 export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
   const data = useMemo(() => {
     const chartData: ChartDataPoint[] = [];
-    // Ensure the chart always looks ahead slightly to show potential growth
-    const limit = Math.max(80, currentUnits * 1.3);
     
+    // Improved Logic:
+    // We want the chart to feel "full" but still show where you are going.
+    // If unit count is low (<30), we show up to ~65 to show the first big jump.
+    // If unit count is higher, we just add a 15-20% buffer so the graph doesn't have 50% white space.
+    let limit;
+    if (currentUnits <= PRICING.TIER_1.LIMIT) {
+        limit = PRICING.TIER_2.LIMIT + 10; // Show past Tier 2 to entice growth
+    } else if (currentUnits <= PRICING.TIER_2.LIMIT) {
+        limit = 85; // Show well into Tier 3
+    } else {
+        // As we grow, the "future" doesn't need to be huge, just enough to see trend
+        limit = Math.ceil(currentUnits * 1.15); 
+    }
+    
+    // Ensure we don't accidentally cut off the view if calculateMetrics has edge cases
+    limit = Math.max(limit, currentUnits + 5);
+
     for (let i = 0; i <= limit; i++) {
         let step = 1;
-        if (i > 200) step = 5;
-        if (i > 1000) step = 20;
+        // Optimization for large datasets
+        if (limit > 200) step = 5;
+        if (limit > 1000) step = 20;
 
         if (i > 0 && i % step !== 0 && i !== PRICING.TIER_1.LIMIT && i !== PRICING.TIER_2.LIMIT) continue;
 
@@ -57,9 +73,9 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
         });
     }
     
-    // Ensure tier boundaries are explicitly in dataset for sharp rendering
+    // Ensure critical points are present for sharp rendering
     [PRICING.TIER_1.LIMIT, PRICING.TIER_2.LIMIT].forEach(tierLimit => {
-        if (!chartData.find(d => d.units === tierLimit)) {
+        if (tierLimit < limit && !chartData.find(d => d.units === tierLimit)) {
              const metrics = calculateMetrics(tierLimit);
              chartData.push({
                 units: tierLimit,
@@ -73,8 +89,6 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
     return chartData.sort((a, b) => a.units - b.units);
   }, [currentUnits]);
 
-  const xMax = data[data.length - 1]?.units || 100;
-
   // Calculate Reference positions
   const tier1Metrics = calculateMetrics(PRICING.TIER_1.LIMIT);
   const tier2Metrics = calculateMetrics(PRICING.TIER_2.LIMIT);
@@ -84,7 +98,6 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
   const profitTier2 = PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_2.SATECH_RENT;
   const profitTier3 = PRICING.CLIENT_RENTAL_PRICE - PRICING.TIER_3.SATECH_RENT;
 
-  // Determine which tier is active for dynamic highlighting
   const activeTier = currentUnits <= PRICING.TIER_1.LIMIT ? 1 : currentUnits <= PRICING.TIER_2.LIMIT ? 2 : 3;
 
   return (
@@ -114,7 +127,7 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={data}
-            margin={{ top: 20, right: 10, left: 0, bottom: 0 }}
+            margin={{ top: 20, right: 30, left: 10, bottom: 0 }} 
           >
             <defs>
               <linearGradient id="colorProfit" x1="0" y1="0" x2="0" y2="1">
@@ -132,7 +145,7 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
               tickLine={false}
               axisLine={false}
               type="number"
-              domain={[0, 'auto']}
+              domain={[0, 'dataMax']} 
               tickCount={8}
             />
             
@@ -142,7 +155,7 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
               tickFormatter={(value) => `$${value >= 1000 ? (value/1000).toFixed(0) + 'k' : value}`}
               tickLine={false}
               axisLine={false}
-              width={45}
+              width={55}
             />
             
             <Tooltip 
@@ -160,7 +173,7 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
               animationDuration={200}
             />
 
-            {/* ZONED BACKGROUNDS - Dynamic Opacity based on active tier */}
+            {/* ZONED BACKGROUNDS */}
             <ReferenceArea 
                 x1={0} 
                 x2={PRICING.TIER_1.LIMIT} 
@@ -181,7 +194,7 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
             
             <ReferenceArea 
                 x1={PRICING.TIER_2.LIMIT} 
-                x2={xMax} 
+                x2="dataMax"
                 fill="#a7f3d0" 
                 fillOpacity={activeTier === 3 ? 0.4 : 0.15} 
             >
@@ -198,7 +211,7 @@ export const ProfitChart: React.FC<ProfitChartProps> = ({ currentUnits }) => {
               stroke="#059669" 
               strokeWidth={4}
               fill="url(#colorProfit)" 
-              animationDuration={200}
+              animationDuration={300}
               isAnimationActive={true}
             />
 
